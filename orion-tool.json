@@ -1,0 +1,67 @@
+{
+  "contract": 1,
+  "id": "voice",
+  "name": "Voice",
+  "summary": "Speech to text and text to speech, on this Mac.",
+  "kind": "server",
+  "repository": "https://github.com/orionplaybook/tts-stt-voice-server",
+  "ctl": "voicectl",
+  "install": {
+    "script": "scripts/install.sh",
+    "installed_when": ".venv/bin/python"
+  },
+  "features": ["status", "config", "tokens", "models", "models.discover", "models.add",
+               "models.remove", "models.load", "models.unload", "models.default", "models.rename",
+               "service", "selftest", "update", "update.back", "autoupdate", "logs"],
+  "mcp": {
+    "path": "/mcp",
+    "help": {
+      "transcribe_file.file": "",
+      "transcribe_file.language": "Such as en or fr. Empty: detected.",
+      "transcribe_file.prompt": "Names and jargon to expect, as a short list. Not all models use it.",
+      "*.model": "",
+      "transcribe_file.speakers": "Label who speaks when there are several voices.",
+      "transcribe_file.pause_s": "Note silences at least this long. 0: none.",
+      "transcribe_file.format": "timestamps: the time before each line. srt, vtt: subtitles.",
+      "*.wait_s": "Up to 300. A longer job goes on, and its result still appears here.",
+      "list_recordings.name": "Only file names with this text.",
+      "list_recordings.limit": ""
+    },
+    "last": ["list_models"]
+  },
+  "requires": { "macos": "14.0", "arch": "arm64", "commands": ["ffmpeg"] },
+  "memory_gb": { "typical": 3.4, "max": 10 },
+  "actions": [
+    {
+      "id": "say",
+      "title": "Speak text",
+      "description": "Speak a text aloud on this Mac, or save it as a sound file.",
+      "args": ["say"],
+      "params": [
+        { "name": "text", "title": "Text", "type": "string", "required": true, "positional": true },
+        { "name": "model", "title": "Model", "type": "string",
+          "description": "tts-1, tts-1-hd, kokoro, chatterbox... Empty: the configured default." },
+        { "name": "voice", "title": "Voice", "type": "string",
+          "description": "A voice of the model, or an OpenAI name such as nova." },
+        { "name": "language", "title": "Language", "type": "string",
+          "description": "Such as en or fr. Empty: detected." },
+        { "name": "speed", "title": "Speed", "type": "number", "description": "0.25 to 4; normal is 1." },
+        { "name": "instructions", "title": "Style", "type": "string",
+          "description": "How to say it, for models that take one." },
+        { "name": "output", "title": "Save as", "type": "save", "always": true,
+          "extensions": ["mp3", "wav", "flac", "aac", "ogg"],
+          "description": "Saves the sound instead of playing it." }
+      ]
+    },
+    {
+      "id": "voices",
+      "title": "List voices",
+      "description": "List the voices of each text to speech model, and how to ask for them.",
+      "args": ["voices"],
+      "params": [
+        { "name": "model", "title": "Model", "type": "string", "description": "Only this model's voices. Default: every model's." },
+        { "name": "all", "title": "Every native voice name", "type": "boolean" }
+      ]
+    }
+  ]
+}

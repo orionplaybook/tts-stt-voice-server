@@ -1,0 +1,35 @@
+# Settings for this machine only. Copy this file, then remove the "#" in front of what you want to change:
+#
+#   cp config.example.toml config.local.toml
+#
+# Everything else keeps its value from config.toml, which explains every setting. config.local.toml is
+# never committed. Remove the "#" in front of a setting's [section] too, and keep each section once.
+# Then:  ./voicectl restart
+
+#[server]
+#port = 8100
+#tokens_file = "~/.config/voice-server/tokens.json"
+
+# Folders whose recordings every client may transcribe by path.
+#[mcp]
+#audio_dirs = ["~/Music/Recordings"]
+
+# Folders for one client only, instead of the list above. "my-agent" is the name of its token; the
+# left path is what the client calls the folder, if it runs in a container.
+#[mcp.consumers.my-agent]
+#audio_dirs = []
+#path_map = { "/data/Recordings" = "~/Shared/my-agent/Recordings" }
+
+# Always in memory (2.8 GB), so that the first transcription does not wait.
+#[stt.models.cohere]
+#preload = true
+#idle_unload_s = 0
+
+# A voice of your own choice, under a name of your own: voicectl voices --all lists the speakers.
+#[tts.models.kokoro.voices.calm]
+#en = { speaker = "af_nova" }
+#fr = { speaker = "ff_siwis" }
+
+# The voice used when a program asks for one of OpenAI's names.
+#[tts.voice_aliases]
+#alloy = "calm"

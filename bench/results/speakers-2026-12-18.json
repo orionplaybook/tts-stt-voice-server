@@ -1,0 +1,149 @@
+{
+ "date": "2026-12-18",
+ "speaker_model": "mlx-community/Nemotron-3-Diarization",
+ "stt": "mlx-community/cohere-transcribe-2.0-8bit",
+ "conversations": [
+  {
+   "voices": [
+    "af_heart",
+    "am_michael"
+   ],
+   "pause_s": 0.3,
+   "audio_s": 46.5,
+   "speakers_found": 2,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "af_heart",
+    "am_michael"
+   ],
+   "pause_s": 0.02,
+   "audio_s": 42.0,
+   "speakers_found": 2,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "af_heart",
+    "af_bella"
+   ],
+   "pause_s": 0.3,
+   "audio_s": 45.7,
+   "speakers_found": 1,
+   "words_right": null,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "af_heart",
+    "af_bella"
+   ],
+   "pause_s": 0.02,
+   "audio_s": 41.2,
+   "speakers_found": 1,
+   "words_right": null,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "am_michael",
+    "am_adam"
+   ],
+   "pause_s": 0.3,
+   "audio_s": 45.2,
+   "speakers_found": 2,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "am_michael",
+    "am_adam"
+   ],
+   "pause_s": 0.02,
+   "audio_s": 40.7,
+   "speakers_found": 2,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "bf_emma",
+    "bm_george"
+   ],
+   "pause_s": 0.3,
+   "audio_s": 49.0,
+   "speakers_found": 2,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "bf_emma",
+    "bm_george"
+   ],
+   "pause_s": 0.02,
+   "audio_s": 44.5,
+   "speakers_found": 2,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "af_heart",
+    "am_michael",
+    "bf_emma"
+   ],
+   "pause_s": 0.3,
+   "audio_s": 45.9,
+   "speakers_found": 2,
+   "words_right": 0.658,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "af_heart",
+    "am_michael",
+    "bf_emma"
+   ],
+   "pause_s": 0.02,
+   "audio_s": 41.4,
+   "speakers_found": 3,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "af_nicole",
+    "am_adam",
+    "bf_emma",
+    "bm_george"
+   ],
+   "pause_s": 0.3,
+   "audio_s": 48.6,
+   "speakers_found": 4,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  },
+  {
+   "voices": [
+    "af_nicole",
+    "am_adam",
+    "bf_emma",
+    "bm_george"
+   ],
+   "pause_s": 0.02,
+   "audio_s": 44.1,
+   "speakers_found": 4,
+   "words_right": 1.0,
+   "speaker_model_s": 0.02
+  }
+ ],
+ "single_voice_clips": {
+  "clips": 120,
+  "split_into_several": 0
+ }
+}
