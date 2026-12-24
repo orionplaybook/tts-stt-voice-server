@@ -9,6 +9,7 @@
 #[server]
 #port = 8100
 #tokens_file = "~/.config/voice-server/tokens.json"
+#allowed_hosts = ["voice.example.com"]
 
 # Folders whose recordings every client may transcribe by path.
 #[mcp]

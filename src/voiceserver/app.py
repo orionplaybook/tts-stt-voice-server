@@ -33,8 +33,9 @@ from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__, audio, engines
-from .config import Config, ModelConfig, base_url
+from .config import Config, ModelConfig, base_url, is_loopback
 from .filejobs import FileError, FileJobs
+from .hosts import HostCheck, check_names
 from .runtime import Busy, InUse, QueueTimeout, Runtime
 from .text import detect_language, render_transcript, subtitles
 from .tokens import TokenStore
@@ -113,6 +114,9 @@ def create_app(cfg: Config, runtime: Runtime | None = None, tokens: TokenStore |
         except ImportError as e:  # code updated before its packages: speech must keep working
             log.warning("MCP tools are off, a package is missing (%s): run scripts/upgrade.sh", e)
 
+    # On another address the names clients use are not known: refusing them would lock them out.
+    check_hosts = is_loopback(cfg.server.host) or bool(cfg.server.allowed_hosts)
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         if warning := tokens.check_permissions():
@@ -122,6 +126,9 @@ def create_app(cfg: Config, runtime: Runtime | None = None, tokens: TokenStore |
                         tokens.path)
         await runtime.start()
         await files.start()
+        if not check_hosts:
+            log.warning("listening on %s: any Host and Origin is accepted; set [server] allowed_hosts to the "
+                        "names clients use to turn that check on", cfg.server.host)
         log.info("voice-server %s ready on %s:%s", __version__, cfg.server.host, cfg.server.port)
         try:
             if mcp:
@@ -215,7 +222,7 @@ def create_app(cfg: Config, runtime: Runtime | None = None, tokens: TokenStore |
         # "models" is what is loaded right now (on-demand models come and go); "version" and
         # "versions" are fixed at start and change only when an update is applied, so a nightly
         # check can diff "version" without seeing on-demand loads as changes.
-        return {"status": "ok", "models": runtime.loaded(), "version": version, "versions": versions}
+        return {"status": "ok", "models": runtime.loaded(), "queued": runtime.queued(), "version": version, "versions": versions}
 
     @app.get("/v1/models")
     async def list_models():
@@ -526,6 +533,8 @@ def create_app(cfg: Config, runtime: Runtime | None = None, tokens: TokenStore |
         finally:
             log.info("WS /v1/realtime consumer=%s turns=%d %.1fs", consumer, turns, time.perf_counter() - started)
 
+    if check_hosts:  # added last, so it comes first
+        app.add_middleware(HostCheck, names=[*cfg.server.allowed_hosts, *check_names([cfg.server.host or "localhost"])], error=_error, log=log)
     return app
 
 

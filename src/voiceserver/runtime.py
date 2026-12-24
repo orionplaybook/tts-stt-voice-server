@@ -130,6 +130,10 @@ class Runtime:
         table = m.voices[name]
         return table.get(lang or "") or table.get("*") or next(iter(table.values()))
 
+    def queued(self) -> int:
+        """Requests waiting or running, for all models."""
+        return sum(self._inflight.values())
+
     def _admit(self, m: ModelConfig) -> None:
         n = self._inflight.get(m.name, 0)
         if n >= m.max_queue:

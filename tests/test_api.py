@@ -9,7 +9,7 @@ import pytest
 def test_health_lists_loaded_models_and_stable_versions(client):
     body = client.get("/health", headers={"Authorization": ""}).json()
     assert body["status"] == "ok" and body["models"] == ["fast", "quality", "whisper-turbo"]
-    assert set(body) == {"status", "models", "version", "versions"}  # nothing else, no secrets
+    assert set(body) == {"status", "models", "queued", "version", "versions"}  # nothing else, no secrets
     v = body["versions"]
     assert set(v) == {"voice-server", "mlx-audio", "mlx", "models", "model_helpers"}
     assert set(v["models"]) == {"whisper-turbo", "parakeet", "fast", "quality"}  # configured, not loaded
@@ -288,3 +288,9 @@ def test_load_puts_a_model_in_memory_before_it_is_needed(client, monkeypatch):
     monkeypatch.setattr(engines, "load_stt", broken)
     r = client.post("/v1/models/parakeet/load")
     assert r.status_code == 500 and "bad weights" in r.json()["error"]["message"]
+
+
+def test_health_says_how_many_requests_wait_or_run(client):
+    assert client.get("/health").json()["queued"] == 0
+    client.app.state.runtime._inflight = {"fast": 2, "quality": 1}
+    assert client.get("/health").json()["queued"] == 3

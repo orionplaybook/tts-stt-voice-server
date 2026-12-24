@@ -489,6 +489,12 @@ refuses a non-loopback `host` over plain HTTP. Either:
 
 macOS may ask once to allow incoming connections. Tokens are required in every mode.
 
+So that no web site can reach the server through a browser, a request must call it `127.0.0.1`,
+`localhost`, `host.docker.internal` or any name without a dot (a container's relay). Behind a proxy that
+passes its own name on, add that name: `allowed_hosts = ["voice.example.com"]` under `[server]`. Others
+get error 421, or 403 for a web page's `Origin`. With another `host`, this check is off until
+`allowed_hosts` is set.
+
 ### Limits
 
 Uploads up to 25 MB (`max_upload_mb`), audio up to 30 minutes once decoded (`max_audio_minutes`;
@@ -638,7 +644,7 @@ those that are out), and the choice of models (that is configuration: edit `conf
 
 To pin a specific version yourself: edit the floor in `pyproject.toml` or run
 `.tools/bin/uv lock --upgrade-package NAME`, review the `uv.lock` change, then `scripts/upgrade.sh`
-(applies the lock files, fetches models, restarts, checks health). After a `git pull` that changes
+(applies the lock files, fetches models, restarts, checks health; a stopped server stays stopped). After a `git pull` that changes
 `pyproject.toml`, run `.tools/bin/uv lock` and then `scripts/upgrade.sh` the same way.
 
 The lock files are not in git, so a rollback does not come from git but from `voicectl update --back`.
@@ -679,6 +685,7 @@ model weights, and any file over 5 MB. Run it before every commit.
 | French voice note transcribed as English | The client forces `language=en` (Hermes' default). Send `language=fr`, or none for auto-detect. |
 | Wrong voice language | Pass `language` (or `lang_code`) in the speech request; detection only knows EN/FR/DE. |
 | Container cannot connect | From the container: `curl http://host.docker.internal:8100/health`. If that fails, see [Network](#network). |
+| Error 421 or 403 naming `allowed_hosts` | The program calls the server by a name it does not know; see [Network](#network). |
 | "refusing to listen on ... over plain HTTP" at start | A non-loopback `host` needs `tls_cert`/`tls_key` or a proxy; see [Network](#network). |
 | `400 audio longer than 30 minutes` | Raise `max_audio_minutes`, or split the recording. The MCP tools take up to 4 hours. |
 | `/mcp` answers `404`, and the log says a package is missing | The code is newer than its environment: `voicectl upgrade`. |

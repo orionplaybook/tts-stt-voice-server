@@ -1,6 +1,6 @@
 [project]
 name = "tts-stt-voice-server"
-version = "1.0.0"
+version = "1.0.5"
 description = "Local OpenAI-compatible speech-to-text and text-to-speech server for Apple Silicon (MLX)"
 readme = "README.md"
 requires-python = "==3.15.*"  # patch releases: `voicectl update`; a new minor version: by hand, tested

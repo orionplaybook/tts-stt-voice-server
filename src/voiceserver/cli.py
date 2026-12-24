@@ -251,6 +251,7 @@ def cmd_status(args) -> int:
             details.update({k: agent[k] for k in ("state", "pid", "runs") if k in agent})
         if health.get("version"):
             details["server_version"] = health["version"]
+            details["running_version"] = str(health["version"]).split()[0]  # the server's own, without its packages
         result = {"installed": (PROJECT_DIR / ".venv" / "bin" / "python").exists(), "running": running,
                   "url": url, "service": "unknown" if agent is None else ("loaded" if agent else "not_loaded"),
                   "version": __version__, "loaded_models": [{"name": n, "memory_gb": None} for n in loaded],
@@ -1188,7 +1189,7 @@ def cmd_update(args) -> int:
         try:
             changes = u.check()
         except StepFailed as e:
-            raise CliError(f"could not work out the update: {str(e).splitlines()[0]}") from None
+            raise CliError(f"could not work out the update: {e.reason()}") from None
         if as_json:
             return args.emit(changes_json(changes)) or 0
         for r in changes["runtime"]:

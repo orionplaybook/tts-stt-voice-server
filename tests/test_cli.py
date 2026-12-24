@@ -271,6 +271,7 @@ def test_status_json_running(run, monkeypatch):
     assert s["url"] == "http://127.0.0.1:8100" and s["version"] == cli.__version__
     assert {m["name"] for m in s["loaded_models"]} == {"fast", "quality", "whisper-turbo"}
     assert s["message"].startswith("Running, 3 models") and s["details"]["pid"] == "123"
+    assert s["details"]["running_version"] == cli.__version__
     assert set(s) <= {"installed", "running", "url", "service", "version", "memory_gb", "loaded_models",
                       "processes", "message", "details", "runs_on"}
     assert [x["name"] for x in s["runs_on"]][:3] == ["Python", "mlx-audio", "MLX"]

@@ -8,6 +8,7 @@ inference thread (see worker.py): MLX inference is serialized per process.
 
 from __future__ import annotations
 
+import functools
 import gc
 import time
 from pathlib import Path
@@ -237,8 +238,26 @@ def tts_family(repo: str) -> str:
     return "generic"
 
 
+def _keep_readers() -> None:
+    """Kokoro makes a new text reader for each load, and an unload does not give all its memory back:
+    each opens its own copy of the espeak library, never closed, and macOS keeps part of what loading
+    the English word lists used. That was about 20 MB per unload. So make each reader once and use it
+    again: it holds nothing of a text or a model. All calls come from the inference thread.
+    If a new misaki has none of these names, only the memory changes (tests/test_kokoro_memory.py)."""
+    try:
+        from misaki import en, espeak
+    except Exception:  # no misaki, or no espeak library: Kokoro says so itself
+        return
+    for module, name in ((espeak, "EspeakFallback"), (espeak, "EspeakG2P"), (en, "G2P")):
+        made = getattr(module, name, None)
+        if isinstance(made, type):  # not wrapped yet
+            setattr(module, name, functools.cache(made))
+
+
 def load_tts(repo: str, revision: str | None = None):
     from mlx_audio.tts.utils import load_model
+    if tts_family(repo) == "kokoro":
+        _keep_readers()
     return load_model(repo, revision=revision) if revision else load_model(repo)
 
 
