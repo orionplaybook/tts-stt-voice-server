@@ -438,6 +438,7 @@ def _model_entries(args) -> list[dict]:
                  "can_default": [{"title": WHAT[m.kind]}] if m.kind in WHAT and m.name not in (cfg.stt_default, cfg.tts_default) else [],
                  "used_by": USED_BY.get(m.kind, []),
                  "default_for": {cfg.stt_default: ["transcribe_file"], cfg.tts_default: ["say"]}.get(m.name, []),
+                 "default_titles": [WHAT[m.kind]] if m.name in (cfg.stt_default, cfg.tts_default) else [],
                  "details": {"preload": m.preload, "idle_unload_s": m.idle_unload_s, "languages": m.languages,
                              "fallback": m.fallback or None, "extra_repos": m.extra_repos,
                              "pinned_on": pin.get("date")}}
@@ -447,6 +448,13 @@ def _model_entries(args) -> list[dict]:
             entry["description"] = m.notes
         entries.append(entry)
     return entries
+
+
+def _available(args) -> list[dict]:
+    """The models that come with the server and are off: `models add` turns them on."""
+    cfg = load_config(args.config)
+    return [{"name": n, "repo": repo, "kind": about["kind"], "size_gb": about.get("disk_gb"), "note": about.get("notes") or None}
+            for n, (_, repo) in cfg.off.items() for about in [cfg.off_about[n]]]
 
 
 def _unused(cfg) -> dict[str, int]:
@@ -459,7 +467,7 @@ def _unused(cfg) -> dict[str, int]:
 def models_list(args) -> int:
     from . import modellock
     if _json(args):
-        args.emit({"models": _model_entries(args), "unused": [
+        args.emit({"models": _model_entries(args), "available": _available(args), "unused": [
             {"repo": r, "size_gb": round(size / 1e9, 2)} for r, size in _unused(load_config(args.config)).items()]})
         return 0
     cfg = load_config(args.config)

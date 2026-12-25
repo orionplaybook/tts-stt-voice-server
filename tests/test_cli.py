@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -363,6 +364,8 @@ def test_models_list_json(run, isolated_models):
     assert w["kind"] == "stt" and w["default"] is True and w["loaded"] is True and w["size_gb"] == 1.0
     assert w["aliases"] == ["gpt-live-transcribe", "whisper-1"] and w["removable"] is False
     assert w["default_for"] == ["transcribe_file"] and models["parakeet"]["default_for"] == []
+    assert w["default_titles"] == ["transcription"] and models["parakeet"]["default_titles"] == []
+    assert one_object(out)["available"] == []
     assert w["used_by"] == ["transcribe_file"] and models["quality"]["used_by"] == ["say", "voices"]
     assert models["parakeet"]["default"] is False and models["parakeet"]["loaded"] is False
     code, out2, _ = run("models", "--json")  # `voicectl models` is the same listing
@@ -651,3 +654,11 @@ def test_the_home_folder_is_refused_however_it_is_spelled(run, cfg, home_dir):
 def test_a_folder_written_the_long_way_can_be_removed(run, cfg, home_dir):
     cfg.source[0].with_name("config.local.toml").write_text('[mcp]\naudio_dirs = ["~/Rec/../Rec"]\n')
     assert folders(run, "remove", str(home_dir / "Rec"))[1]["changed"]
+
+
+def test_a_model_that_is_off_is_offered(tmp_path):
+    """The real config.toml, without this Mac's own settings."""
+    base = tmp_path / "config.toml"
+    base.write_text((Path(cli.__file__).parents[2] / "config.toml").read_text())
+    offered, = cli._available(SimpleNamespace(config=base))
+    assert (offered["name"], offered["kind"]) == ("qwen3-asr", "stt") and offered["size_gb"] > 1 and "Qwen3-ASR" in offered["note"]

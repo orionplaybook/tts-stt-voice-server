@@ -86,6 +86,7 @@ max_queue = 8
 [stt.models.qwen3-asr]
 enabled = false
 repo = "mlx-community/Qwen3-ASR-1.7B-8bit"
+disk_gb = 2.5               # the download, shown before it is added
 notes = "Between cohere and whisper-turbo in accuracy, and slower. (Qwen3-ASR 1.7B, Apache-2.0)"
 preload = false
 idle_unload_s = 600

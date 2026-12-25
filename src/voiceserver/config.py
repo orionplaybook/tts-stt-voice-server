@@ -89,6 +89,7 @@ class Config:
     mcp: McpConfig = field(default_factory=McpConfig)
     unknown: list[str] = field(default_factory=list)   # [mcp] settings nothing reads: probably typos
     off: dict[str, tuple[str, str]] = field(default_factory=dict)  # models with enabled = false: (table, repo)
+    off_about: dict[str, dict] = field(default_factory=dict)  # what their tables say of them
 
     @property
     def speaker_model(self) -> ModelConfig | None:
@@ -212,6 +213,7 @@ def load_config(path: str | os.PathLike | None = None, local_text: str | None = 
     models: dict[str, ModelConfig] = {}
     aliases: dict[str, str] = {}
     off: dict[str, tuple[str, str]] = {}
+    off_about: dict[str, dict] = {}
     for kind in ("stt", "tts"):
         section = data.get(kind, {})
         for name, m in section.get("models", {}).items():
@@ -219,6 +221,7 @@ def load_config(path: str | os.PathLike | None = None, local_text: str | None = 
                 raise ValueError(f"model name {name!r} is used for both STT and TTS")
             if m.get("enabled", True) is False:
                 off[name] = (f"{kind}.models.{name}", m["repo"])
+                off_about[name] = {**m, "kind": kind}
                 continue
             models[name] = ModelConfig(
                 name=name, kind=kind, repo=m["repo"], preload=m.get("preload", True),
@@ -247,4 +250,4 @@ def load_config(path: str | os.PathLike | None = None, local_text: str | None = 
             raise ValueError(f"[{kind}] default {default!r} is not a configured {kind} model")
     return Config(server=server, stt_default=stt_default, tts_default=tts_default, models=models,
                   aliases=aliases, voice_aliases=dict(data.get("tts", {}).get("voice_aliases", {})),
-                  source=sources, mcp=mcp, unknown=unknown, off=off)
+                  source=sources, mcp=mcp, unknown=unknown, off=off, off_about=off_about)
