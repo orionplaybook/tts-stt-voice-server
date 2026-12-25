@@ -31,7 +31,7 @@ PROJECT = ROOT.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(PROJECT / "src"))
 
-from common import PeakSampler, footprint  # noqa: E402
+from common import PeakSampler  # noqa: E402
 
 VOICES_DIR = ROOT / "voices"
 REF = {"ref_audio": str(VOICES_DIR / "reference.wav"), "ref_text_file": str(VOICES_DIR / "reference.txt")}

@@ -159,6 +159,7 @@ mkdir -p ~/.local/bin && ln -sf "$PWD/voicectl" ~/.local/bin/voicectl
 | `voicectl models rename NAME NEW` | Give a model you added another name |
 | `voicectl models delete REPO` / `clean` | Delete one unused download / every download voice-server no longer uses |
 | `voicectl bench stt [REPO...]` / `tts REPO` / `memory` / `report` | Benchmark models (accuracy, speed, memory; listening samples for TTS) |
+| `voicectl folders`, `voicectl folders add FOLDER`, `voicectl folders remove FOLDER` | The folders whose recordings clients may list and name by path (`[mcp] audio_dirs`). Used after a restart |
 | `voicectl config` | The effective configuration: files, address, limits, models, fallbacks |
 | `voicectl tokens add NAME` / `list` / `revoke NAME` | Consumer tokens (see [Tokens](#tokens)) |
 | `voicectl connect claude-code` | Give Claude Code the file transcription tools (see [MCP](#transcribing-files-from-an-ai-agent-mcp)) |
@@ -593,7 +594,7 @@ voicectl update              # do it
 An update:
 
 1. backs up `pyproject.toml` and the lock files;
-2. moves each package to its newest release **only if that release is at least 7 days old**
+2. moves each package to its newest release **that is at least 7 days old**
    (`--cooldown-days`; younger releases wait for a later run, nothing ever moves backwards), and
    each model to its newest commit at least that old. The waiting period lets a broken or
    tampered release be noticed and pulled upstream before it reaches you. uv and Python follow the

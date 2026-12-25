@@ -1,6 +1,6 @@
 [project]
 name = "tts-stt-voice-server"
-version = "1.0.5"
+version = "1.0.6"
 description = "Local OpenAI-compatible speech-to-text and text-to-speech server for Apple Silicon (MLX)"
 readme = "README.md"
 requires-python = "==3.15.*"  # patch releases: `voicectl update`; a new minor version: by hand, tested
@@ -8,16 +8,21 @@ license = "MIT"
 # Exact versions of every package (direct and indirect) are pinned in uv.lock; these are floors
 # and major-version ceilings. Change them with `voicectl update` (tested, rolled back on failure).
 dependencies = [
-    "mlx-audio[stt,tts]>=0.6.10,<1",
-    "mlx>=0.32.4,<1",
-    "fastapi>=0.162.0,<1",
-    "uvicorn[standard]>=0.54.0,<1",
-    "python-multipart>=0.0.22,<1",
+    "mlx-audio[stt,tts]>=0.6.12,<1",
+    "mlx>=0.33.0,<1",
+    "fastapi>=0.168.3,<1",
+    "uvicorn[standard]>=0.58.0,<1",
+    "python-multipart>=0.0.37,<1",
     "mcp>=2.3.0,<3",  # file transcription tools for agents, at /mcp
     # Kokoro (fast tier) text-to-phoneme: misaki, espeak-ng via espeakng-loader (French), and
     # spaCy's English model pinned as a wheel so nothing is downloaded at runtime.
-    "misaki[en]>=0.9.4,<1",
-    "spacy>=3.8.17,<3.9",  # en-core-web-sm 3.8 below needs spaCy 3.8
+    # Not misaki[en]: it adds spacy-curated-transformers, which only spaCy's large English model uses, and
+    # with it torch (600 MB), whose 2.16 breaks it. These are the other packages of misaki[en].
+    "misaki>=0.9.4,<1",
+    "espeakng-loader>=0.2.4,<1",
+    "num2words>=0.5.14,<1",
+    "phonemizer-fork>=3.3.2,<4",
+    "spacy>=3.8.21,<3.9",  # en-core-web-sm 3.8 below needs spaCy 3.8
     "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
 ]
 
@@ -28,9 +33,8 @@ voicectl = "voiceserver.cli:main"
 
 [dependency-groups]
 dev = [
-    "pytest>=8.4.2",
-    "httpx>=0.28.1",
-    "openai>=3.42.1",
+    "pytest>=9.2.0",
+    "openai>=3.74.0",
 ]
 bench = [
     "jiwer>=4.0.0",
@@ -46,9 +50,15 @@ packages = ["src/voiceserver"]
 
 [tool.uv]
 python-preference = "only-managed"
-# Only this Mac: without it the lock also follows the NVIDIA packages torch needs on Linux.
-# And only the standard Python: MLX has no builds for PyPy.
+# Only this Mac, and only the standard Python: MLX has no builds for PyPy.
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64' and platform_python_implementation == 'CPython'"]
+# Asked for by transformers, mlx-audio (a microphone and loudspeaker) and spaCy, but never used here. The marker is
+# never true, so they are left out.
+override-dependencies = [
+    "kernels ; sys_platform == 'never'",
+    "sounddevice ; sys_platform == 'never'",
+    "setuptools ; sys_platform == 'never'",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

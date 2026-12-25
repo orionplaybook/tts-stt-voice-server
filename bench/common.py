@@ -50,9 +50,6 @@ class PeakSampler:
                 print(f"memory guard: footprint {self.peak:.1f} GB > {self.limit_gb} GB, aborting", file=sys.stderr)
                 os._exit(3)
 
-    def reset(self):
-        self.peak = footprint()[0]
-
     def stop(self):
         self._stop.set()
         self._t.join()

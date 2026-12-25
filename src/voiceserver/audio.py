@@ -199,8 +199,3 @@ class StreamEncoder:
         if self._proc.poll() is None:
             self._proc.kill()
         self._proc.wait(timeout=5)
-
-
-def iter_chunks(samples: np.ndarray, size: int) -> Iterator[np.ndarray]:
-    for i in range(0, samples.size, size):
-        yield samples[i:i + size]

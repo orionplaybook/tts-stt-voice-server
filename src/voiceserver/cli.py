@@ -1012,6 +1012,80 @@ def cmd_connect(args) -> int:
     return 0
 
 
+# --- folders ------------------------------------------------------------------------------
+
+def _short(path: Path) -> str:
+    """As people write it: ~/Recordings."""
+    home = Path.home()
+    return f"~/{path.relative_to(home)}" if path != home and path.is_relative_to(home) else str(path)
+
+
+def _folder_note(path: Path) -> str | None:
+    home = Path.home()
+    kept = [home / d for d in ("Desktop", "Documents", "Downloads", "Library")]  # iCloud Drive is in Library
+    if not path.is_dir():
+        return "This folder is not there."
+    if any(path.is_relative_to(k) for k in kept):
+        return "macOS may keep a background service from reading this folder."
+    return None
+
+
+def _folders_seen(cfg, client: str) -> dict:
+    """What `folders list --json` prints: the client's own entry, or the folders shared by all."""
+    f = cfg.mcp.folders(client)
+    out = [{"path": str(d), "removable": True, "note": _folder_note(d)} for d in f.audio_dirs]
+    out += [{"path": str(d), "removable": False, "note": _folder_note(d) or f"Its programs know it as {seen}."}
+            for seen, d in f.path_map.items()]
+    return {"folders": out, "shared": client not in cfg.mcp.consumers, "used_by": "list_recordings"}
+
+
+def cmd_folders(args) -> int:
+    from . import modelset
+    client, action = args.client, getattr(args, "folders_cmd", None) or "list"
+    cfg = load_config(args.config)
+    changed = False
+    if action != "list":
+        path = Path(os.path.normpath(Path(args.path).expanduser()))
+        if not path.is_absolute():
+            raise CliError("name the folder by its whole path, or start with ~", "invalid_folder")
+        now = cfg.mcp.folders(client).audio_dirs
+        if action == "add":
+            if not path.is_dir():
+                raise CliError(f"no such folder: {path}", "not_found")
+            # As the server sees it, links followed: the home folder holds far more than recordings.
+            real, home = Path(os.path.realpath(path)), Path(os.path.realpath(Path.home()))
+            # Compared on disk, not as text: letter case and macOS's second path to the same disk name it too.
+            twin = Path("/System/Volumes/Data", *home.parts[1:])
+            if any(p.exists() and os.path.samefile(real, p) for h in (home, twin) for p in (h, *h.parents)):
+                raise CliError("that would share your whole home folder; choose a folder inside it", "too_wide")
+            holder = next((d for d in now if real.is_relative_to(os.path.realpath(d))), None)
+            new = now if holder else [*now, path]
+        else:
+            holder, new = None, [d for d in now if Path(os.path.normpath(d)) != path]
+            if new == now:
+                raise CliError(f"{path} is not in the list (voicectl folders)", "not_found")
+        changed = new != now
+        if changed:
+            table = f"mcp.consumers.{client}" if client in cfg.mcp.consumers else "mcp"
+            _write_settings(args, lambda: modelset.with_setting(modelset.read(_local_config(args)), table, "audio_dirs",
+                                                                [_short(d) for d in new]),
+                            lambda c: c.mcp.folders(client).audio_dirs == new)
+            cfg = load_config(args.config)
+        if not _json(args):
+            print(f"{path} is already covered by {holder}" if holder else
+                  f"{'added' if action == 'add' else 'removed'} {path}\nrestart to apply: voicectl restart")
+            return 0
+    seen = _folders_seen(cfg, client)
+    if _json(args):
+        args.emit(seen | ({"changed": changed} if action != "list" else {}))
+        return 0
+    print(("folders every client may read, except those with folders of their own:" if seen["shared"]
+           else f"folders only for {client}:") if seen["folders"] else "no folder: recordings are sent instead")
+    for f in seen["folders"]:
+        print(f"  {f['path']}" + (f"   ({f['note']})" if f["note"] else ""))
+    return 0
+
+
 def _settings(cfg) -> dict:
     """The effective configuration for `config --json`: plain values, paths as text, and for
     anything secret-like only whether it is set. (The config holds no secrets: tokens live hashed
@@ -1396,6 +1470,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--token-name", default="claude-code", help="consumer name of its token (default claude-code)")
     p.add_argument("--replace-token", action="store_true", help="replace an existing registration and token")
     p.set_defaults(func=cmd_connect)
+
+    p = sub.add_parser("folders", parents=[common], help="the folders whose recordings clients may list and name: list, add, remove")
+    # The actions below leave it out when it is not given, or their default would undo one given before them.
+    _client = lambda q, default=argparse.SUPPRESS: q.add_argument(  # noqa: E731
+        "--client", metavar="NAME", default=default, help="as this client (a token name) sees them; default: the shared folders")
+    _client(_json_flag(p), "voicectl"); p.set_defaults(func=cmd_folders, folders_cmd=None)
+    fsub = p.add_subparsers(dest="folders_cmd", metavar="COMMAND")
+    _client(_json_flag(fsub.add_parser("list", parents=[common], help="the folders (the default)")))
+    for name, text in (("add", "let clients read one more folder"), ("remove", "take a folder out of the list; its files stay")):
+        q = _json_flag(fsub.add_parser(name, parents=[common], help=text))
+        _client(q); q.add_argument("path", metavar="FOLDER")
 
     p = sub.add_parser("config", parents=[common], help="show the effective configuration")
     _json_flag(p).set_defaults(func=cmd_config)

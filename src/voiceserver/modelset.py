@@ -14,6 +14,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import tomllib
 from pathlib import Path
 
 from . import modellock, stopping
@@ -92,7 +93,16 @@ def with_enabled(text: str, table: str, value: bool) -> str:
     return with_setting(text, table, "enabled", value)
 
 
-def with_setting(text: str, table: str, key: str, value: str | bool) -> str:
+def _end_of_value(lines: list[str], start: int) -> int:
+    """The line after a setting, whose list may take several lines."""
+    for end in range(start + 1, len(lines) + 1):
+        with contextlib.suppress(tomllib.TOMLDecodeError):
+            tomllib.loads("\n".join(lines[start:end]))
+            return end
+    return start + 1
+
+
+def with_setting(text: str, table: str, key: str, value: str | bool | list[str]) -> str:
     """`key = value` in [table], which is added when the file has no such table."""
     setting = f"{key if NAME.fullmatch(key) else json.dumps(key)} = {json.dumps(value)}"
     lines = text.splitlines()
@@ -104,7 +114,7 @@ def with_setting(text: str, table: str, key: str, value: str | bool) -> str:
         if lines[i].lstrip().startswith("["):
             break
         if re.match(rf"\s*[\"']?{re.escape(key)}[\"']?\s*=", lines[i]):
-            lines[i] = setting
+            lines[i:_end_of_value(lines, i)] = [setting]
             return "\n".join(lines) + "\n"
     lines.insert(at + 1, setting)
     return "\n".join(lines) + "\n"

@@ -12,7 +12,7 @@
   },
   "features": ["status", "config", "tokens", "models", "models.discover", "models.add",
                "models.remove", "models.load", "models.unload", "models.default", "models.rename",
-               "service", "selftest", "update", "update.back", "autoupdate", "logs"],
+               "service", "selftest", "update", "update.back", "autoupdate", "logs", "folders"],
   "mcp": {
     "path": "/mcp",
     "help": {
@@ -27,7 +27,7 @@
       "list_recordings.name": "Only file names with this text.",
       "list_recordings.limit": ""
     },
-    "last": ["list_models"]
+    "last": ["list_recordings", "list_models"]
   },
   "requires": { "macos": "14.0", "arch": "arm64", "commands": ["ffmpeg"] },
   "memory_gb": { "typical": 3.4, "max": 10 },

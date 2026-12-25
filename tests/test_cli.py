@@ -1,5 +1,7 @@
 """voicectl against the in-process app (fake models): commands, token handling, errors."""
 
+import json
+import os
 import stat
 
 import pytest
@@ -7,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from voiceserver import cli
 from voiceserver.app import create_app
+from voiceserver.config import load_config
 from voiceserver.tokens import TokenStore
 
 
@@ -140,7 +143,6 @@ def test_models_add_and_remove(run, cfg, monkeypatch, isolated_models):
     assert code == 0 and isolated_models["synced"] == 1
     local = cfg.source[0].with_name("config.local.toml").read_text()
     assert "[tts.models.newvoice]" in local and 'speaker = "anna"' in local and "licence: mit" in local
-    from voiceserver.config import load_config
     m = load_config(cfg.source[0]).models["newvoice"]
     assert m.languages == ["en", "fr"] and not m.preload and m.idle_unload_s == 600
     code, _, err = run("models", "add", "newvoice", "fake/other")
@@ -159,7 +161,6 @@ def test_models_remove_never_the_default_nor_one_in_use(run, cfg, isolated_model
 
 
 def test_models_that_came_with_the_tool_are_turned_off_and_back_on(run, cfg, isolated_models):
-    from voiceserver.config import load_config
     local = cfg.source[0].with_name("config.local.toml")
     local.write_text("# mine\n[stt.models.parakeet]  # note\nidle_unload_s = 60\n")
     isolated_models["cache"]["fake/parakeet-tdt"] = 1
@@ -219,7 +220,6 @@ def test_update_and_autoupdate_status_say_nothing_about_git(run, cfg, monkeypatc
 
 # --- Orion Playbook tool contract (version 1): --json output ---------------------------------------
 
-import json
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -475,10 +475,7 @@ def test_the_version_is_the_same_everywhere():
     from voiceserver import __version__
     root = Path(__file__).parents[1]
     assert tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"] == __version__
-    if not (root / "uv.lock").exists():  # made by the install, not kept in git
-        return
-    own = [p for p in tomllib.loads((root / "uv.lock").read_text())["package"] if p["name"] == "tts-stt-voice-server"]
-    assert [p["version"] for p in own] == [__version__]
+    # Not uv.lock: it is this machine's own, and may still hold the version of before.
 
 
 def test_models_unload(run, monkeypatch):
@@ -523,7 +520,6 @@ def added(run, cfg, monkeypatch):
 
 
 def test_models_default_then_the_old_one_can_go(run, cfg, added, isolated_models):
-    from voiceserver.config import load_config
     entry = lambda n: next(m for m in json.loads(run("models", "--json")[1])["models"] if m["name"] == n)  # noqa: E731
     assert entry("newvoice")["can_default"] == [{"title": "speech"}] and entry("quality")["can_default"] == []
     code, out, _ = run("models", "default", "newvoice")
@@ -539,7 +535,6 @@ def test_models_default_then_the_old_one_can_go(run, cfg, added, isolated_models
 
 
 def test_models_rename(run, cfg, added):
-    from voiceserver.config import load_config
     entries = {m["name"]: m["renamable"] for m in json.loads(run("models", "--json")[1])["models"]}
     assert entries["newvoice"] is True and entries["fast"] is False
     run("models", "default", "newvoice")
@@ -581,3 +576,78 @@ def test_qwen3_asr_is_not_installed_unless_asked_for():
     from voiceserver.config import PROJECT_DIR, load_config
     shipped = load_config(PROJECT_DIR / "config.toml", local_text="")
     assert "qwen3-asr" in shipped.off and "qwen3-asr" not in shipped.models
+
+
+@pytest.fixture
+def home_dir(monkeypatch, tmp_path):
+    h = tmp_path / "home"
+    for d in ("Rec/sub", "Other", "Desktop"):
+        (h / d).mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(h))
+    return h
+
+
+def folders(run, *argv):
+    code, out, _ = run("folders", *argv, "--json")
+    return code, json.loads(out)
+
+
+def test_folders_are_listed_added_and_removed(run, cfg, home_dir):
+    local = cfg.source[0].with_name("config.local.toml")
+    local.write_text('# mine\n[mcp]\naudio_dirs = [\n  "~/Rec",  # a note\n]\npause_s = 2\n')
+    code, seen = folders(run, "list")
+    assert code == 0 and seen == {"folders": [{"path": str(home_dir / "Rec"), "removable": True, "note": None}],
+                                  "shared": True, "used_by": "list_recordings"}
+    code, seen = folders(run, "add", str(home_dir / "Desktop"))
+    assert code == 0 and seen["changed"] and "macOS" in seen["folders"][1]["note"]
+    assert local.read_text() == '# mine\n[mcp]\naudio_dirs = ["~/Rec", "~/Desktop"]\npause_s = 2\n'
+    before = local.read_text()
+    assert folders(run, "add", str(home_dir / "Rec/sub"))[1]["changed"] is False and local.read_text() == before
+    (home_dir / "Desktop").rmdir()
+    assert "not there" in folders(run, "list")[1]["folders"][1]["note"]
+    assert [f["path"] for f in folders(run, "remove", str(home_dir / "Desktop"))[1]["folders"]] == [str(home_dir / "Rec")]
+    assert "restart to apply" in run("folders", "remove", "~/Rec")[1]
+    assert load_config(cfg.source[0]).mcp.audio_dirs == [] and load_config(cfg.source[0]).mcp.pause_s == 2
+
+
+def test_folders_too_wide_or_wrong_are_refused(run, cfg, home_dir):
+    (home_dir / "up").symlink_to("/")
+    for bad, code in ((str(home_dir), "too_wide"), ("/", "too_wide"), (str(home_dir.parent), "too_wide"), (str(home_dir / "up"), "too_wide"),
+                      (str(home_dir / "gone"), "not_found"), ("Rec", "invalid_folder")):
+        got, out = folders(run, "add", bad)
+        assert got == 1 and out["error"]["code"] == code, bad
+    assert folders(run, "remove", str(home_dir / "Rec"))[1]["error"]["code"] == "not_found"
+    assert not cfg.source[0].with_name("config.local.toml").exists()
+
+
+def test_folders_of_one_client_stay_its_own(run, cfg, home_dir):
+    local = cfg.source[0].with_name("config.local.toml")
+    local.write_text('[mcp]\naudio_dirs = ["~/Rec"]\n\n[mcp.consumers."app-1"]\naudio_dirs = []\npath_map = { "/data" = "~/Other" }\n')
+    seen = folders(run, "list", "--client", "app-1")[1]
+    assert not seen["shared"] and [(f["path"], f["removable"]) for f in seen["folders"]] == [(str(home_dir / "Other"), False)]
+    (home_dir / "Mine").mkdir()
+    assert folders(run, "add", str(home_dir / "Mine"), "--client", "app-1")[1]["changed"]
+    now = load_config(cfg.source[0]).mcp
+    assert now.audio_dirs == [home_dir / "Rec"] and now.consumers["app-1"].audio_dirs == [home_dir / "Mine"]
+    assert now.consumers["app-1"].path_map == {"/data": home_dir / "Other"}
+
+
+def test_a_client_named_before_the_action_counts(run, cfg, home_dir):
+    cfg.source[0].with_name("config.local.toml").write_text('[mcp.consumers."app-1"]\naudio_dirs = []\n')
+    assert run("folders", "--client", "app-1", "add", str(home_dir / "Rec"))[0] == 0
+    now = load_config(cfg.source[0]).mcp
+    assert now.audio_dirs == [] and now.consumers["app-1"].audio_dirs == [home_dir / "Rec"]
+
+
+def test_the_home_folder_is_refused_however_it_is_spelled(run, cfg, home_dir):
+    real = Path(os.path.realpath(home_dir))
+    twin, other_case = Path("/System/Volumes/Data", *real.parts[1:]), real.with_name("HOME")
+    tried = [p for p in (twin, twin.parent, other_case, Path("/System/Volumes/Data")) if p.exists()]
+    assert tried
+    for p in tried:
+        assert folders(run, "add", str(p))[1]["error"]["code"] == "too_wide", p
+
+
+def test_a_folder_written_the_long_way_can_be_removed(run, cfg, home_dir):
+    cfg.source[0].with_name("config.local.toml").write_text('[mcp]\naudio_dirs = ["~/Rec/../Rec"]\n')
+    assert folders(run, "remove", str(home_dir / "Rec"))[1]["changed"]

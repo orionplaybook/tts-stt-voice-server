@@ -344,10 +344,6 @@ def synthesize_text(model, repo: str, text: str, *, voice: VoiceSpec, language: 
                               instructions=instructions, stream=stream)
 
 
-def model_sample_rate(model) -> int:
-    return int(getattr(model, "sample_rate", 24000) or 24000)
-
-
 def set_cache_limit(gb: float) -> None:
     """Cap MLX's buffer cache. Without a cap it keeps freed GPU buffers around and a 0.6B model
     can sit at 7-8 GB; with it, memory goes back to the system between requests."""
